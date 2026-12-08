@@ -1,0 +1,18 @@
+# synth.ys — 可综合性检查 + 锁存器检查 + 单元统计
+# 用法: yosys -s synth/synth.ys > build/yosys_log.txt 2>&1 (在工程根目录执行)
+# 产出:
+#   build/synth_netlist.json   综合后网表(含全部单元, 可供单元数统计)
+#   build/yosys_log.txt        含 check 断言结果与 stat 单元统计
+#
+# 说明:
+#   * -noabc: ABC 仅做工艺无关门级优化, 不影响可综合性/锁存器判定。
+#   * check -assert: 存在锁存器/tri-state/多驱动等问题时以非零状态退出。
+#   * select -assert-count 0: 显式断言网表中不存在任何锁存器单元。
+read_verilog -defer rtl/matrix_scan.v
+synth -top matrix_scan -flatten -noabc
+check -assert
+select -assert-count 0 t:\$dlatch
+select -assert-count 0 t:\$_DLATCH_P_
+select -assert-count 0 t:\$_DLATCH_N_
+stat
+write_json build/synth_netlist.json

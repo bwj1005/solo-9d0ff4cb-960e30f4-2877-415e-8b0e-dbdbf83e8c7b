@@ -1,0 +1,73 @@
+# 8x8 连续扫描演示: 每拍一个 col_n(十六进制, 低有效), 8 拍一轮
+# ---- round 1 ----
+FF
+FF
+F7
+FF
+FF
+FF
+FF
+FF
+# ---- round 2 ----
+FF
+FF
+F7
+FE
+FF
+BF
+FF
+FF
+# ---- round 3 ----
+EE
+FF
+FF
+EE
+FF
+FF
+FF
+FF
+# ---- round 4 ----
+EE
+FF
+FF
+EE
+FF
+FF
+FF
+FF
+# ---- round 5 ----
+EE
+FF
+FF
+EE
+FF
+FF
+FF
+FF
+# ---- round 6 ----
+FE
+FF
+FF
+FE
+FF
+FF
+FF
+FF
+# ---- round 7 ----
+FF
+FF
+FF
+FF
+FF
+FF
+FF
+FF
+# ---- round 8 ----
+FF
+FD
+FF
+FF
+7F
+FF
+FB
+FF

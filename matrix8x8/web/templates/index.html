@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>8×8 无二极管按键矩阵 — 扫描/鬼键歧义试跑台</h1>
+{% if demo_title %}<p class="muted">已载入演示: {{ demo_title }}</p>{% endif %}
+<form action="{{ url_for('run') }}" method="post">
+  <p>
+    逐拍列读数 <code>col_n</code>(十六进制, 低有效; 每行一拍, <code>#</code> 注释,
+    8 拍一轮):
+  </p>
+  <p><textarea name="stim_text">{{ stim_text }}</textarea></p>
+  <p>
+    可选: 第 <input type="number" name="reset_at" min="1"> 拍插入同步复位
+    (留空则不复位)
+    &nbsp;&nbsp;<label><input type="checkbox" name="vcd"> 导出 VCD 波形</label>
+  </p>
+  <p><button type="submit">运行 Icarus 仿真并对照参考模型</button></p>
+</form>
+<h2>内置演示</h2>
+<ul>
+  {% for key, d in demos.items() %}
+  <li><a href="{{ url_for('demo', name=key) }}">{{ d.title }}</a></li>
+  {% endfor %}
+</ul>
+<p class="muted">
+  参考模型独立用 Python 实现, 对照内容: 逐拍采样行/列、轮次 frame_id、
+  输出延迟(≤8 拍)、确认键位位图、歧义位图。
+</p>
+{% endblock %}

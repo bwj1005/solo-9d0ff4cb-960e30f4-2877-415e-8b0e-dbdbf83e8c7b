@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Yosys 可综合性 / 锁存器检查 / 单元统计</h1>
+<form method="post">
+  <button type="submit">运行 yosys -s synth/synth.ys</button>
+</form>
+
+{% if error %}<p class="fail">{{ error }}</p>{% endif %}
+
+{% if stat %}
+  <h2>单元统计(综合后网表)</h2>
+  <table>
+    <tr><th>模块</th><th>总单元数</th><th>触发器 DFF</th><th>锁存器 DLATCH</th></tr>
+    <tr>
+      <td>{{ stat.module }}</td>
+      <td>{{ stat.num_cells }}</td>
+      <td>{{ stat.num_ff }}</td>
+      <td class="{% if stat.num_latch == 0 %}pass{% else %}fail{% endif %}">
+        {{ stat.num_latch }}</td>
+    </tr>
+  </table>
+  <h3>分单元类型</h3>
+  <table>
+    <tr><th>单元类型</th><th>数量</th></tr>
+    {% for t, v in stat.types.items() %}
+    <tr><td>{{ t }}</td><td>{{ v }}</td></tr>
+    {% endfor %}
+  </table>
+  <p class="muted">
+    <code>check -assert</code> 与 <code>select -assert-count 0 t:*DLATCH*</code>
+    均通过即证明: 无锁存器、无 tri-state、无多驱动、设计可综合。
+    触发器总数 {{ stat.num_ff }}(含行指针/采样阵列/确认与歧义位图/帧流水等)。
+  </p>
+{% endif %}
+
+{% if report %}
+  <h2>Yosys 完整报告</h2>
+  <pre>{{ report }}</pre>
+{% endif %}
+{% endblock %}

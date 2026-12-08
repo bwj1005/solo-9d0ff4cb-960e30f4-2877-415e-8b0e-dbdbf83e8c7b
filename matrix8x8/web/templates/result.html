@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>仿真结果与参考模型对照</h1>
+
+{% if error %}
+  <p class="fail">错误: {{ error }}</p>
+{% endif %}
+
+{% if result %}
+  {% if result.ok %}
+    <p class="pass">PASS — {{ result.n_frames }} 轮输出, 采样 {{ result.n_cycles_modeled }} 拍,
+       全部与参考模型一致(采样/轮次/延迟/确认键位/歧义位图)</p>
+  {% else %}
+    <p class="fail">FAIL — 发现 {{ result.errors|length }} 处差异:</p>
+    <ul>{% for e in result.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  <h2>每轮确认输出(帧)</h2>
+  <p class="muted">位图 64 位, 左为高位(键 r7c7), 右为低位(键 r0c0)。
+     绿=确认按下, 红底=歧义键, 黄底=歧义且沿用上轮状态的按下键。latency 为末行采样到输出的拍数。</p>
+  {% for f in frames %}
+  <h3>轮次 {{ f.frame_id }} @ cycle {{ f.cycle }} (latency={{ f.latency }} 拍,
+      {% if f.latency <= 8 %}<span class="pass">≤8 拍达标</span>{% else %}<span class="fail">超时</span>{% endif %})</h3>
+  <div style="display:flex; gap:24px; flex-wrap:wrap;">
+    <div>
+      <div class="muted">确认键位 keys_confirmed</div>
+      <div class="grid8">
+        <span class="cell lab"></span>
+        {% for c in range(7, -1, -1) %}<span class="cell lab">c{{ c }}</span>{% endfor %}
+        {% for r in range(7, -1, -1) %}
+          <span class="cell lab">r{{ r }}</span>
+          {% for c in range(7, -1, -1) %}
+            {% set bi = r*8+c %}
+            {% set bit_on = f.confirmed[63-bi] == '1' %}
+            {% set is_amb = f.ambiguous[63-bi] == '1' %}
+            <span class="cell {% if bit_on and is_amb %}held{% elif bit_on %}on{% elif is_amb %}amb{% endif %}">
+              {% if bit_on %}1{% else %}0{% endif %}</span>
+          {% endfor %}
+        {% endfor %}
+      </div>
+    </div>
+    <div>
+      <div class="muted">歧义位图 keys_ambiguous</div>
+      <div class="grid8">
+        <span class="cell lab"></span>
+        {% for c in range(7, -1, -1) %}<span class="cell lab">c{{ c }}</span>{% endfor %}
+        {% for r in range(7, -1, -1) %}
+          <span class="cell lab">r{{ r }}</span>
+          {% for c in range(7, -1, -1) %}
+            {% set bi = r*8+c %}
+            <span class="cell {% if f.ambiguous[63-bi] == '1' %}amb{% endif %}">
+              {{ f.ambiguous[63-bi] }}</span>
+          {% endfor %}
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+
+  <h2>逐拍采样(前 80 拍)</h2>
+  <table>
+    <tr><th>cycle</th><th>扫描行</th><th>col_n</th><th>按下(取反)</th></tr>
+    {% for s in samples[:80] %}
+    <tr><td>{{ s.cycle }}</td><td>r{{ s.row }}</td>
+        <td class="bits">{{ s.col_n }}</td><td class="bits">{{ s.pressed }}</td></tr>
+    {% endfor %}
+  </table>
+  {% if samples|length > 80 %}<p class="muted">仅显示前 80 拍, 共 {{ samples|length }} 拍。</p>{% endif %}
+{% endif %}
+
+<h2>仿真器输出</h2>
+<pre>{{ stdout }}</pre>
+
+<p><a href="{{ url_for('index') }}">← 返回修改激励</a></p>
+{% endblock %}

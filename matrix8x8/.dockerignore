@@ -1,0 +1,7 @@
+build/
+reports/
+**/__pycache__/
+*.pyc
+*.vcd
+*.vvp
+.git/
