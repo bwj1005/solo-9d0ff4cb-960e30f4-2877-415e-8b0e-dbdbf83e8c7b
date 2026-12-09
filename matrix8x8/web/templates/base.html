@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>{% block title %}8x8 矩阵扫描试跑台{% endblock %}</title>
+<title>{% block title %}8x8 矩阵扫描/待机试跑台{% endblock %}</title>
 <style>
   body { font-family: "Noto Sans CJK SC", "PingFang SC", sans-serif;
          margin: 24px; background: #f7f8fa; color: #1f2933; }
@@ -29,6 +29,20 @@
           display: inline-flex; align-items: center; justify-content: center;
           font-size: 11px; }
   .lab { background: #e4e7eb; font-weight: bold; }
+  .strip { display: flex; flex-wrap: wrap; gap: 1px; margin: 8px 0;
+           max-width: 1100px; }
+  .cellb { width: 26px; height: 22px; display: inline-flex; align-items: center;
+           justify-content: center; font-size: 10px; font-family: monospace;
+           border: 1px solid #cbd2d9; }
+  .ad { background: #b7e4c7; }            /* 常规驱动拍 */
+  .sd { background: #a5d8ff; }            /* 待机驱动拍 */
+  .si { background: #f1f3f5; color: #adb5bd; } /* 待机空闲拍 */
+  .ed { background: #fff3cd; }            /* 过渡拍 */
+  .lg { padding: 1px 6px; border: 1px solid #cbd2d9; font-size: 11px; }
+  .lg-a { background: #b7e4c7; } .lg-s { background: #a5d8ff; }
+  .lg-i { background: #f1f3f5; } .lg-e { background: #fff3cd; }
+  .wakeb { background: #7048e8; color: #fff; padding: 1px 8px;
+           border-radius: 8px; font-size: 11px; }
 </style>
 </head>
 <body>

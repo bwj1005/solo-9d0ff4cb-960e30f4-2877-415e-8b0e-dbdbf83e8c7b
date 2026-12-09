@@ -1,12 +1,70 @@
 {% extends "base.html" %}
 {% block body %}
-<h1>8×8 无二极管按键矩阵 — 扫描/鬼键歧义试跑台</h1>
+<h1>8×8 无二极管按键矩阵 — 扫描/鬼键/待机试跑台</h1>
 {% if demo_title %}<p class="muted">已载入演示: {{ demo_title }}</p>{% endif %}
+
+<h2>场景设置(推荐)</h2>
+<p class="muted">
+  设键的行列与按松拍次、单拍列噪声, 后台按扫描节奏自动生成逐拍激励。
+  拍号约定: 拍 1 = 复位释放后首个采样拍; 常规 8 拍一轮, 待机 32 拍一轮;
+  连续 4 轮全松进待机, 同一键连续两个待机轮无歧义按下才唤醒。
+</p>
 <form action="{{ url_for('run') }}" method="post">
+  <input type="hidden" name="mode" value="scenario">
+  <table>
+    <tr><th>键</th><th>行 r</th><th>列 c</th><th>按下拍</th><th>松开拍(空/0=按住)</th></tr>
+    {% for i in range(max_keys) %}
+    <tr>
+      <td>K{{ i + 1 }}</td>
+      <td><input type="number" name="key_row" min="0" max="7"
+                 value="{{ sc_keys[i][0] if i < sc_keys|length }}"></td>
+      <td><input type="number" name="key_col" min="0" max="7"
+                 value="{{ sc_keys[i][1] if i < sc_keys|length }}"></td>
+      <td><input type="number" name="key_press" min="1"
+                 value="{{ sc_keys[i][2] if i < sc_keys|length }}"></td>
+      <td><input type="number" name="key_release" min="0"
+                 value="{{ sc_keys[i][3] if i < sc_keys|length }}"></td>
+    </tr>
+    {% endfor %}
+  </table>
+  <table>
+    <tr><th>单拍列噪声</th><th>拍次</th><th>列 c</th></tr>
+    {% for i in range(max_noise) %}
+    <tr>
+      <td>N{{ i + 1 }}</td>
+      <td><input type="number" name="noise_beat" min="1"
+                 value="{{ sc_noise[i][0] if i < sc_noise|length }}"></td>
+      <td><input type="number" name="noise_col" min="0" max="7"
+                 value="{{ sc_noise[i][1] if i < sc_noise|length }}"></td>
+    </tr>
+    {% endfor %}
+  </table>
   <p>
-    逐拍列读数 <code>col_n</code>(十六进制, 低有效; 每行一拍, <code>#</code> 注释,
-    8 拍一轮):
+    总拍数 <input type="number" name="n_beats" min="8" max="20000"
+                  value="{{ sc_n_beats or 150 }}">
+    &nbsp;&nbsp;可选: 第 <input type="number" name="reset_at" min="1"
+                  value="{{ sc_reset_at }}"> 拍插入同步复位
+    &nbsp;&nbsp;<label><input type="checkbox" name="vcd"> 导出 VCD 波形</label>
   </p>
+  <p><button type="submit">生成激励并运行 Icarus 仿真</button></p>
+</form>
+
+<h2>内置演示</h2>
+<ul>
+  {% for key, d in demos.items() %}
+  <li><a href="{{ url_for('demo', name=key) }}">{{ d.title }}</a></li>
+  {% endfor %}
+</ul>
+
+<h2>原始激励(高级)</h2>
+<p class="muted">
+  逐拍列读数 <code>col_n</code>(十六进制, 低有效; 每行一拍, <code>#</code> 注释)。
+  注意: 待机期间仅每 4 拍(槽首)采样一行, 手写激励须对齐扫描节奏,
+  建议改用上方场景设置自动生成。支持 <code># key rR cC press P release R</code>
+  指令注释, 用于唤醒耗时核对。
+</p>
+<form action="{{ url_for('run') }}" method="post">
+  <input type="hidden" name="mode" value="raw">
   <p><textarea name="stim_text">{{ stim_text }}</textarea></p>
   <p>
     可选: 第 <input type="number" name="reset_at" min="1"> 拍插入同步复位
@@ -15,14 +73,10 @@
   </p>
   <p><button type="submit">运行 Icarus 仿真并对照参考模型</button></p>
 </form>
-<h2>内置演示</h2>
-<ul>
-  {% for key, d in demos.items() %}
-  <li><a href="{{ url_for('demo', name=key) }}">{{ d.title }}</a></li>
-  {% endfor %}
-</ul>
+
 <p class="muted">
-  参考模型独立用 Python 实现, 对照内容: 逐拍采样行/列、轮次 frame_id、
-  输出延迟(≤8 拍)、确认键位位图、歧义位图。
+  参考模型独立用 Python 实现, 对照内容: 逐拍驱动行/模式、轮次 frame_id、
+  输出延迟(≤8 拍)、确认键位位图、歧义位图、待机驱动预算(任意连续 32 个
+  待机拍 ≤8 拍驱动)、唤醒耗时(无歧义单键按住 ≤96 拍出首帧)。
 </p>
 {% endblock %}

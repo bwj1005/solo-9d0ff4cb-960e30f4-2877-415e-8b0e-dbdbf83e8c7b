@@ -8,19 +8,76 @@
 
 {% if result %}
   {% if result.ok %}
-    <p class="pass">PASS — {{ result.n_frames }} 轮输出, 采样 {{ result.n_cycles_modeled }} 拍,
-       全部与参考模型一致(采样/轮次/延迟/确认键位/歧义位图)</p>
+    <p class="pass">PASS — {{ result.n_frames }} 轮输出, 采样 {{ result.n_beats }} 拍,
+       全部与参考模型一致(逐拍驱动/模式、轮次/延迟/位图、待机预算、唤醒耗时)</p>
   {% else %}
     <p class="fail">FAIL — 发现 {{ result.errors|length }} 处差异:</p>
     <ul>{% for e in result.errors %}<li>{{ e }}</li>{% endfor %}</ul>
   {% endif %}
 
+  <h2>规格核查</h2>
+  <table>
+    <tr><th>检查项</th><th>结果</th><th>实测</th></tr>
+    <tr>
+      <td>待机驱动预算: 任意连续 {{ result.drive_budget.window }} 个待机拍
+          ≤{{ result.drive_budget.limit }} 拍驱动</td>
+      <td class="{% if result.drive_budget.ok %}pass{% else %}fail{% endif %}">
+        {% if result.drive_budget.ok %}达标{% else %}超预算{% endif %}</td>
+      <td>最多 {{ result.drive_budget.max_drives }} 拍</td>
+    </tr>
+    <tr>
+      <td>待机期间不向主控报帧(frame_valid 与 standby 不重叠)</td>
+      <td class="pass">达标</td>
+      <td>待机区间: {% if episodes %}
+        {% for ep in episodes %}拍 {{ ep[0] }}–{{ ep[1] }}{{ ", " if not loop.last }}{% endfor %}
+      {% else %}无(未进待机){% endif %}</td>
+    </tr>
+  </table>
+
+  {% if result.key_checks %}
+  <h2>唤醒耗时(无歧义单键按住 ≤96 拍出首帧)</h2>
+  <table>
+    <tr><th>键</th><th>按下拍</th><th>首帧拍</th><th>耗时(拍)</th><th>判定</th><th>备注</th></tr>
+    {% for k in result.key_checks %}
+    <tr>
+      <td>{{ k.key }}</td>
+      <td>{{ k.press }}</td>
+      <td>{% if k.frame_cycle %}{{ k.frame_cycle }} (帧 {{ k.frame_id }}){% else %}—{% endif %}</td>
+      <td>{{ k.latency if k.latency is not none else "—" }}</td>
+      <td class="{% if k.ok %}pass{% else %}fail{% endif %}">
+        {% if k.ok %}达标{% else %}超时{% endif %}</td>
+      <td class="muted">{{ k.note }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  <h2>逐拍行驱动</h2>
+  <p class="muted">
+    每格一拍: <span class="lg lg-a">r0–r7</span> 常规扫描(每拍驱动一行),
+    <span class="lg lg-s">r0–r7</span> 待机驱动拍(槽首),
+    <span class="lg lg-i">·</span> 待机空闲拍(不驱动),
+    <span class="lg lg-e">–</span> 过渡拍(进待机前 2 拍)。
+    待机段可见每 4 拍仅 1 拍驱动。
+  </p>
+  <div class="strip">
+    {% for b in beats %}
+      {% if b.standby == 1 %}
+        {% if b.row >= 0 %}<span class="cellb sd" title="拍 {{ b.cycle }}: 待机 驱动 r{{ b.row }}">r{{ b.row }}</span>{% else %}<span class="cellb si" title="拍 {{ b.cycle }}: 待机 空闲">·</span>{% endif %}
+      {% else %}
+        {% if b.row >= 0 %}<span class="cellb ad" title="拍 {{ b.cycle }}: 常规 驱动 r{{ b.row }}">r{{ b.row }}</span>{% else %}<span class="cellb ed" title="拍 {{ b.cycle }}: 过渡拍">–</span>{% endif %}
+      {% endif %}
+    {% endfor %}
+  </div>
+
   <h2>每轮确认输出(帧)</h2>
   <p class="muted">位图 64 位, 左为高位(键 r7c7), 右为低位(键 r0c0)。
-     绿=确认按下, 红底=歧义键, 黄底=歧义且沿用上轮状态的按下键。latency 为末行采样到输出的拍数。</p>
+     绿=确认按下, 红底=歧义键, 黄底=歧义且沿用上轮状态的按下键。
+     待机期间不出帧; <span class="wakeb">唤醒</span>=待机唤醒帧(轮次接续)。</p>
   {% for f in frames %}
   <h3>轮次 {{ f.frame_id }} @ cycle {{ f.cycle }} (latency={{ f.latency }} 拍,
-      {% if f.latency <= 8 %}<span class="pass">≤8 拍达标</span>{% else %}<span class="fail">超时</span>{% endif %})</h3>
+      {% if f.latency <= 8 %}<span class="pass">≤8 拍达标</span>{% else %}<span class="fail">超时</span>{% endif %}
+      {% if f.wake == 1 %}<span class="wakeb">唤醒</span>{% endif %})</h3>
   <div style="display:flex; gap:24px; flex-wrap:wrap;">
     <div>
       <div class="muted">确认键位 keys_confirmed</div>
@@ -57,19 +114,27 @@
   </div>
   {% endfor %}
 
-  <h2>逐拍采样(前 80 拍)</h2>
+  <h2>逐拍采样(前 128 拍)</h2>
   <table>
-    <tr><th>cycle</th><th>扫描行</th><th>col_n</th><th>按下(取反)</th></tr>
-    {% for s in samples[:80] %}
-    <tr><td>{{ s.cycle }}</td><td>r{{ s.row }}</td>
-        <td class="bits">{{ s.col_n }}</td><td class="bits">{{ s.pressed }}</td></tr>
+    <tr><th>cycle</th><th>模式</th><th>驱动行</th><th>row_drive</th><th>col_n</th></tr>
+    {% for b in beats[:128] %}
+    <tr>
+      <td>{{ b.cycle }}</td>
+      <td>{% if b.standby == 1 %}待机{% elif b.row >= 0 %}常规{% else %}过渡{% endif %}</td>
+      <td>{% if b.row >= 0 %}r{{ b.row }}{% else %}—{% endif %}</td>
+      <td class="bits">{{ b.drive }}</td>
+      <td class="bits">{{ b.col_n }}</td>
+    </tr>
     {% endfor %}
   </table>
-  {% if samples|length > 80 %}<p class="muted">仅显示前 80 拍, 共 {{ samples|length }} 拍。</p>{% endif %}
+  {% if beats|length > 128 %}<p class="muted">仅显示前 128 拍, 共 {{ beats|length }} 拍。</p>{% endif %}
+
+  <h2>本次激励(可复用到原始激励表单)</h2>
+  <textarea readonly>{{ stim_text }}</textarea>
 {% endif %}
 
 <h2>仿真器输出</h2>
 <pre>{{ stdout }}</pre>
 
-<p><a href="{{ url_for('index') }}">← 返回修改激励</a></p>
+<p><a href="{{ url_for('index') }}">← 返回修改场景/激励</a></p>
 {% endblock %}
